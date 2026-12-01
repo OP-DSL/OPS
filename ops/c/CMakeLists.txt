@@ -17,12 +17,12 @@
     # HIP language by ROCm's clang, through a generated <name>.hip that includes them (a source file property such as LANGUAGE would
     # apply to the other backends that share a file); the others stay C++. __HIP_PLATFORM_AMD__ is only for the former:
     # ops_lib_core.h includes the HIP half-precision header when it is defined.
-    function(ops_hip_wrap OUT)
+    function(ops_hip_wrap OUT TAG)
         set(wrapped "")
         foreach(src ${ARGN})
             if(src MATCHES "hip" OR src MATCHES "ops_device_singlenode_common")
                 get_filename_component(name ${src} NAME_WE)
-                set(wrapper "${CMAKE_CURRENT_BINARY_DIR}/hip_sources/${name}.hip")
+                set(wrapper "${CMAKE_CURRENT_BINARY_DIR}/hip_sources/${TAG}/${name}.hip")
                 file(GENERATE OUTPUT "${wrapper}" CONTENT "#include \"${src}\"\n")
                 set_source_files_properties("${wrapper}" PROPERTIES GENERATED TRUE COMPILE_DEFINITIONS __HIP_PLATFORM_AMD__)
                 list(APPEND wrapped "${wrapper}")
@@ -97,7 +97,7 @@
             file(GLOB_RECURSE HIP "${CMAKE_CURRENT_SOURCE_DIR}/src/hip/*.cpp"
                 "${CMAKE_CURRENT_SOURCE_DIR}/src/core/ops_device_singlenode_common.cpp")
             if(NOT OPS_HIP_PLATFORM STREQUAL "nvidia")
-                ops_hip_wrap(HIP_WRAPPED ${HIP})
+                ops_hip_wrap(HIP_WRAPPED hip ${HIP})
                 add_library(ops_hip ${CORE} ${EXTERN} ${HIP_WRAPPED})
             else()
                 add_library(ops_hip ${CORE} ${EXTERN} ${HIP})
@@ -184,7 +184,7 @@
                 list(FILTER MPIHIP EXCLUDE REGEX "singlenode")
                 list(APPEND MPIHIP ${CommonFiles})
                 if(NOT OPS_HIP_PLATFORM STREQUAL "nvidia")
-                    ops_hip_wrap(MPIHIP_WRAPPED ${MPIHIP})
+                    ops_hip_wrap(MPIHIP_WRAPPED mpi_hip ${MPIHIP})
                     set(MPIHIP ${MPIHIP_WRAPPED})
                 endif()
                 add_library(ops_mpi_hip ${MPICORE} ${EXTERN} ${MPIHIP})
