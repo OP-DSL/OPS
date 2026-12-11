@@ -2138,7 +2138,7 @@ void ops_dat_global_fetch_data(ops_dat dat, int part, char *data) {
   if (!sb->owned) return;
 
   // the decomposition is fixed after ops_partition, so the layout is built once per dat
-  static std::vector<ops_global_fetch_layout *> layouts;
+  std::vector<ops_global_fetch_layout *> &layouts = OPS_instance::getOPSInstance()->ops_global_fetch_layouts;
   if ((int)layouts.size() <= dat->index) layouts.resize(dat->index + 1, NULL);
   if (layouts[dat->index] == NULL) {
     ops_global_fetch_layout *L = new ops_global_fetch_layout;
@@ -2153,7 +2153,7 @@ void ops_dat_global_fetch_data(ops_dat dat, int part, char *data) {
     int send = 1;
     ops_dat_get_extents(dat, part, rank_extents, rank_extents + 3);
     for (int d = dat->block->dims; d < 3; d++) { rank_extents[d] = 0; rank_extents[3 + d] = 1; }
-    int local_bytes = rank_extents[3] * rank_extents[4] * rank_extents[5] * dat->elem_size;
+    size_t local_bytes = (size_t)rank_extents[3] * rank_extents[4] * rank_extents[5] * dat->elem_size;
     for (int d = 0; d < dat->block->dims; d++)
       if (dat->e_dat && sd->gbl_size[d] == 1 && sb->coords[d] != 0) send = 0;
     if (!send) for (int d = 0; d < 6; d++) rank_extents[d] = 0;
@@ -2162,19 +2162,25 @@ void ops_dat_global_fetch_data(ops_dat dat, int part, char *data) {
 
     L->counts.resize(nranks);
     L->displs.resize(nranks);
-    int total = 0;
+
+    size_t total = 0;
     for (int d = 0; d < 3; d++) L->gsize[d] = 0;
     for (int r = 0; r < nranks; r++) {
       const int *b = &L->box[6 * r];
-      L->counts[r] = b[3] * b[4] * b[5] * dat->elem_size;
-      L->displs[r] = total;
-      total += L->counts[r];
+      size_t bytes = (size_t)b[3] * b[4] * b[5] * dat->elem_size;
+      if (total + bytes > (size_t)std::numeric_limits<int>::max()) {
+        delete L;
+        throw OPSException(OPS_NOT_IMPLEMENTED, "Error, missing OPS implementation: ops_dat_global_fetch_data not implemented for dats over 2 GB");
+      }
+      L->counts[r] = (int)bytes;
+      L->displs[r] = (int)total;
+      total += bytes;
       for (int d = 0; d < 3; d++)
         if (b[3 + d] > 0) L->gsize[d] = std::max(L->gsize[d], b[d] + b[3 + d]);
     }
     L->send_bytes = L->counts[nrank];
-    L->sendbuf.resize(std::max(local_bytes, 1));
-    L->recvbuf.resize(std::max(total, 1));
+    L->sendbuf.resize(std::max(local_bytes, (size_t)1));
+    L->recvbuf.resize(std::max(total, (size_t)1));
     layouts[dat->index] = L;
   }
   ops_global_fetch_layout *L = layouts[dat->index];
@@ -2196,6 +2202,12 @@ void ops_dat_global_fetch_data(ops_dat dat, int part, char *data) {
         memcpy(data + dst * es, src + ((size_t)k * b[4] + j) * b[3] * es, b[3] * es);
       }
   }
+}
+
+void ops_global_fetch_free(OPS_instance *instance) {
+  for (size_t i = 0; i < instance->ops_global_fetch_layouts.size(); i++)
+    delete instance->ops_global_fetch_layouts[i];
+  instance->ops_global_fetch_layouts.clear();
 }
 
 void ops_dat_set_data_host(ops_dat dat, int part, char *data) {

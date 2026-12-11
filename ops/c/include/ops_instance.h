@@ -49,6 +49,7 @@ class OPS_instance_tiling;
 class OPS_instance_checkpointing;
 class OPS_instance_opencl;
 class OPS_instance_sycl;
+struct ops_global_fetch_layout;
 
 /**
  * This class encapsulates "global" scope data required for OPS instances.
@@ -375,6 +376,9 @@ class OPS_instance {
 	int OPS_realloc;
 	int OPS_soa;
 	int OPS_diags;
+
+	// per-dat layouts built by ops_dat_global_fetch_data
+	std::vector<ops_global_fetch_layout *> ops_global_fetch_layouts;
 
 	// CUDA & OpenCL
 	int OPS_hybrid_gpu, OPS_gpu_direct;

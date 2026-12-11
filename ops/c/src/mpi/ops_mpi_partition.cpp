@@ -1046,6 +1046,7 @@ void _ops_partition(OPS_instance *instance, const char *routine) {
 // and perhaps will need to be allocated on-the-fly.
 
 void ops_mpi_exit(OPS_instance *instance) {
+  ops_global_fetch_free(instance);
 
   /*for (int b = 0; b < OPS_block_index; b++) { // for each block
     ops_block block = OPS_block_list[b].block;
