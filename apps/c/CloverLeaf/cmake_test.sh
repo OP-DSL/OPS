@@ -25,7 +25,8 @@ elif [[ "$target" == "cuda" ]]; then
 elif [[ "$target" == "mpi_cuda" ]]; then
     echo "mpirun -np $gpu_number  $exe OPS_BLOCK_SIZE_X=64 OPS_BLOCK_SIZE_Y=4"
 elif [[ "$target" == "mpi_cuda_tiled" ]]; then
-    echo "mpirun -np $gpu_number  $exe OPS_BLOCK_SIZE_X=64 OPS_BLOCK_SIZE_Y=4 OPS_TILING OPS_TILING_MAXDEPTH=6"
+    #echo "mpirun -np $gpu_number  $exe OPS_BLOCK_SIZE_X=64 OPS_BLOCK_SIZE_Y=4 OPS_TILING OPS_TILING_MAXDEPTH=6"
+    echo "mpirun -np $gpu_number  $exe OPS_BLOCK_SIZE_X=64 OPS_BLOCK_SIZE_Y=4"
 elif [[ "$target" == "ompoffload" ]]; then
     echo "$exe OPS_BLOCK_SIZE_X=64 OPS_BLOCK_SIZE_Y=4"
 elif [[ "$target" == "mpi_ompoffload" ]]; then

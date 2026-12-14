@@ -13,7 +13,8 @@ elif [[ "$target" == "seq" ]]; then
 elif [[ "$target" == "openmp" ]]; then
     echo "$exe"
 elif [[ "$target" == "tiled" ]]; then
-    echo "$exe OPS_TILING"
+    #echo "$exe OPS_TILING"
+    echo "$exe"
 elif [[ "$target" == "mpi" ]]; then
     echo "mpirun -np 4  $exe"
 elif [[ "$target" == "mpi_openmp" ]]; then

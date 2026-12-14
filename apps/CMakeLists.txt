@@ -9,22 +9,22 @@ option(OPS_TEST_DEV "Turn on tests for dev backends" OFF)
 if(LEGACY_CODEGEN)
     find_path(opsc
             NAMES "ops.py"
-            PATHS ${SEARCH_PATHS}
+            PATHS ${CMAKE_INSTALL_PREFIX}
             PATH_SUFFIXES translator/ops_translator_legacy/c)
 
     find_path(opsfortran
             NAMES "ops_fortran.py"
-            PATHS ${SEARCH_PATHS}
+            PATHS ${CMAKE_INSTALL_PREFIX}
             PATH_SUFFIXES translator/ops_translator_legacy/fortran)
 else()
     find_path(opsc
             NAMES "__main__.py"
-            PATHS ${SEARCH_PATHS}
-            PATH_SUFFIXES translator/ops_translator/ops-translator)
+            PATHS ${CMAKE_INSTALL_PREFIX}
+	    PATH_SUFFIXES translator/ops_translator/ops-translator)
 
     find_path(opsfortran
             NAMES "__main__.py"
-            PATHS ${SEARCH_PATHS}
+            PATHS ${CMAKE_INSTALL_PREFIX}
             PATH_SUFFIXES translator/ops_translator/ops-translator)
 endif()
 
