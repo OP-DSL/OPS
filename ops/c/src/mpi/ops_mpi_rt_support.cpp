@@ -1752,17 +1752,9 @@ void ops_set_halo_dirtybit3_tiled(ops_arg *arg, int *iter_range, int *left_bound
                            sd->decomp_disp[dim] - MAX_DEPTH + 1, sd->decomp_disp[dim]);
   }
 
-  int left_bnd_beg[ndim], left_bnd_end[ndim], left_halo_beg[ndim], left_halo_end[ndim];
-  int right_bnd_beg[ndim], right_bnd_end[ndim], right_halo_beg[ndim], right_halo_end[ndim];
 
-  memset(left_bnd_beg, 0, ndim*sizeof(int));
-  memset(left_bnd_end, 0, ndim*sizeof(int));
-  memset(left_halo_beg, 0, ndim*sizeof(int));
-  memset(left_halo_end, 0, ndim*sizeof(int));
-  memset(right_bnd_beg, 0, ndim*sizeof(int));
-  memset(right_bnd_end, 0, ndim*sizeof(int));
-  memset(right_halo_beg, 0, ndim*sizeof(int));
-  memset(right_halo_end, 0, ndim*sizeof(int));
+  int left_bnd_beg[OPS_MAX_DIM]={0}, left_bnd_end[OPS_MAX_DIM]={0}, left_halo_beg[OPS_MAX_DIM]={0}, left_halo_end[OPS_MAX_DIM]={0};
+  int right_bnd_beg[OPS_MAX_DIM]={0}, right_bnd_end[OPS_MAX_DIM]={0}, right_halo_beg[OPS_MAX_DIM]={0}, right_halo_end[OPS_MAX_DIM]={0};
 
   for (int dim = 0; dim < ndim; dim++) {
     int other_dims = 1;
@@ -2124,6 +2116,98 @@ void ops_dat_fetch_data(ops_dat dat, int part, char *data) {
       memcpy(&data[k*lsize[0]*lsize[1]+j*lsize[0]],
              &dat->data[((j-dat->d_m[1]-sd->d_im[1] + (k-dat->d_m[2]-sd->d_im[2])*dat->size[1])*dat->size[0] - dat->d_m[0] - sd->d_im[0])* dat->elem_size],
              lsize[0]);
+}
+
+// every rank of the dat's block receives the whole dat
+struct ops_global_fetch_layout {
+  int send_bytes;
+  // disp[3], size[3] per rank
+  std::vector<int> box;
+  // bytes per rank in the Allgatherv op
+  std::vector<int> counts, displs;
+  std::vector<char> sendbuf, recvbuf;
+  int gsize[3];
+};
+
+void ops_dat_global_fetch_data(ops_dat dat, int part, char *data) {
+  if (dat->block->dims > 3) throw OPSException(OPS_NOT_IMPLEMENTED, "Error, missing OPS implementation: ops_dat_global_fetch_data not implemented for dims>3");
+  if (OPS_instance::getOPSInstance()->OPS_soa && dat->dim > 1) throw OPSException(OPS_NOT_IMPLEMENTED, "Error, missing OPS implementation: ops_dat_global_fetch_data not implemented for SoA");
+
+  // collective over the dat's block; ranks not on the block take no part and get nothing
+  sub_block_list sb = OPS_sub_block_list[dat->block->index];
+  if (!sb->owned) return;
+
+  // the decomposition is fixed after ops_partition, so the layout is built once per dat
+  std::vector<ops_global_fetch_layout *> &layouts = OPS_instance::getOPSInstance()->ops_global_fetch_layouts;
+  if ((int)layouts.size() <= dat->index) layouts.resize(dat->index + 1, NULL);
+  if (layouts[dat->index] == NULL) {
+    ops_global_fetch_layout *L = new ops_global_fetch_layout;
+    sub_dat_list sd = OPS_sub_dat_list[dat->index];
+    int nranks, nrank;
+    MPI_Comm_size(sb->comm, &nranks);
+    MPI_Comm_rank(sb->comm, &nrank);
+
+    // 0-2 hold the rank's starting point in x, y, z
+    // 3-5 hold the number of points it has in x, y, z
+    int rank_extents[6] = {0, 0, 0, 0, 0, 0};
+    int send = 1;
+    ops_dat_get_extents(dat, part, rank_extents, rank_extents + 3);
+    for (int d = dat->block->dims; d < 3; d++) { rank_extents[d] = 0; rank_extents[3 + d] = 1; }
+    size_t local_bytes = (size_t)rank_extents[3] * rank_extents[4] * rank_extents[5] * dat->elem_size;
+    for (int d = 0; d < dat->block->dims; d++)
+      if (dat->e_dat && sd->gbl_size[d] == 1 && sb->coords[d] != 0) send = 0;
+    if (!send) for (int d = 0; d < 6; d++) rank_extents[d] = 0;
+    L->box.resize(6 * nranks);
+    MPI_Allgather(rank_extents, 6, MPI_INT, L->box.data(), 6, MPI_INT, sb->comm);
+
+    L->counts.resize(nranks);
+    L->displs.resize(nranks);
+
+    size_t total = 0;
+    for (int d = 0; d < 3; d++) L->gsize[d] = 0;
+    for (int r = 0; r < nranks; r++) {
+      const int *b = &L->box[6 * r];
+      size_t bytes = (size_t)b[3] * b[4] * b[5] * dat->elem_size;
+      if (total + bytes > (size_t)std::numeric_limits<int>::max()) {
+        delete L;
+        throw OPSException(OPS_NOT_IMPLEMENTED, "Error, missing OPS implementation: ops_dat_global_fetch_data not implemented for dats over 2 GB");
+      }
+      L->counts[r] = (int)bytes;
+      L->displs[r] = (int)total;
+      total += bytes;
+      for (int d = 0; d < 3; d++)
+        if (b[3 + d] > 0) L->gsize[d] = std::max(L->gsize[d], b[d] + b[3 + d]);
+    }
+    L->send_bytes = L->counts[nrank];
+    L->sendbuf.resize(std::max(local_bytes, (size_t)1));
+    L->recvbuf.resize(std::max(total, (size_t)1));
+    layouts[dat->index] = L;
+  }
+  ops_global_fetch_layout *L = layouts[dat->index];
+
+  // every rank fetches, even if it sends nothing (the lowdim update inside it is an MPI_Bcast over the pencil)
+  ops_dat_fetch_data(dat, part, L->sendbuf.data());
+  MPI_Allgatherv(L->sendbuf.data(), L->send_bytes, MPI_BYTE, L->recvbuf.data(),
+                 L->counts.data(), L->displs.data(), MPI_BYTE, sb->comm);
+
+  // place each rank's box into the global row-major array
+  const size_t es = dat->elem_size;
+  for (size_t r = 0; r < L->counts.size(); r++) {
+    if (L->counts[r] == 0) continue;
+    const int *b = &L->box[6 * r];
+    const char *src = L->recvbuf.data() + L->displs[r];
+    for (int k = 0; k < b[5]; k++)
+      for (int j = 0; j < b[4]; j++) {
+        size_t dst = ((size_t)(b[2] + k) * L->gsize[1] + (b[1] + j)) * L->gsize[0] + b[0];
+        memcpy(data + dst * es, src + ((size_t)k * b[4] + j) * b[3] * es, b[3] * es);
+      }
+  }
+}
+
+void ops_global_fetch_free(OPS_instance *instance) {
+  for (size_t i = 0; i < instance->ops_global_fetch_layouts.size(); i++)
+    delete instance->ops_global_fetch_layouts[i];
+  instance->ops_global_fetch_layouts.clear();
 }
 
 void ops_dat_set_data_host(ops_dat dat, int part, char *data) {

@@ -144,6 +144,7 @@ typedef struct {
 } ops_mpi_halo_group;
 
 void ops_mpi_exit(OPS_instance *instance);
+void ops_global_fetch_free(OPS_instance *instance);
 
 /*******************************************************************************
 * External functions defined in ops_mpi_(cuda)_rt_support.c
