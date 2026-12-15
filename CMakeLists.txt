@@ -1,6 +1,6 @@
 # To specifiy the cmake version range Currenty work under 3.18
 cmake_minimum_required(VERSION 3.18)
-project(OPS CXX)
+project(OPS C CXX)
 enable_testing()
 
 # if show the compiling process in detail
