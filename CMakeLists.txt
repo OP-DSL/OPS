@@ -8,7 +8,7 @@ option(OPS_TEST "Turn on tests for Apps" ON)
 option(OPS_HIP "Turn on the HIP backend" OFF)
 option(OPS_CUDA "Turn on the CUDA backend" ON)
 option(OPS_FORTRAN "Turn on the Fortran build" OFF)
-option(IEEE "Use IEEE flags" ON)
+option(ENABLE_IEEE "Enable IEEE-compliant floating point flags" OFF)
 
 # Output of the installation directory
 include(GNUInstallDirs)
@@ -41,12 +41,12 @@ if(NOT OPS_VERBOSE_WARNING)
 endif()
 set(CMAKE_VERBOSE_MAKEFILE ${OPS_VERBOSE_WARNING})
 
-## Tridiagonal library
-#if(NOT LIBTRID_PATH)
-#  message(WARNING
-#      "The install path of the scalar tridiagonal solver library (LIBTRID_PATH) is not specified and it will not be compiled!"
-#  )
-#endif()
+# Tridiagonal library
+if(NOT LIBTRID_PATH)
+  message(STATUS
+      "The install path of the scalar tridiagonal solver library (LIBTRID_PATH) is not specified: the tridiagonal wrappers will not be compiled!"
+  )
+endif()
 
 
 # Try to find the required dependency

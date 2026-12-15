@@ -33,9 +33,10 @@ else (CXX_COMPILER_NAME MATCHES "GNU")
 endif (CXX_COMPILER_NAME MATCHES "GNU")
 
 if (NOT FLAGS_SET)
+  # Only on the first configure: the base flags keep anything given with -DCMAKE_<LANG>_FLAGS or CXXFLAGS
   set(FLAGS_SET 1 CACHE INTERNAL "Flags are set")
   # CXX
-  set(CMAKE_CXX_FLAGS ${OPS_CXXFLAGS} CACHE STRING 
+  set(CMAKE_CXX_FLAGS "${OPS_CXXFLAGS} ${CMAKE_CXX_FLAGS}" CACHE STRING 
 	  "Base CXXFLAGS for build" FORCE)
   set(CMAKE_CXX_FLAGS_RELEASE ${OPS_CXXFLAGS_RELEASE} CACHE STRING
 	  "Additional CXXFLAGS for Release (optimised) build" FORCE)
@@ -43,7 +44,7 @@ if (NOT FLAGS_SET)
 	  "Additional CXXFLAGS for Debug build" FORCE)
   # If CUDA found
   if(CUDAToolkit_FOUND)          
-    set(CMAKE_CUDA_FLAGS ${OPS_CUDAFLAGS} CACHE STRING 
+    set(CMAKE_CUDA_FLAGS "${OPS_CUDAFLAGS} ${CMAKE_CUDA_FLAGS}" CACHE STRING 
 	"Base CUDAFLAGS for build" FORCE)
     set(CMAKE_CUDA_FLAGS_RELEASE ${OPS_CUDAFLAGS_RELEASE} CACHE STRING
  	"Additional CUDAFLAGS for Release (optimised) build" FORCE)
@@ -52,7 +53,7 @@ if (NOT FLAGS_SET)
   endif(CUDAToolkit_FOUND)                                                              
   # FORTRAN
   if(OPS_FORTRAN)
-    set(CMAKE_Fortran_FLAGS ${OPS_FORTFLAGS} CACHE STRING 
+    set(CMAKE_Fortran_FLAGS "${OPS_FORTFLAGS} ${CMAKE_Fortran_FLAGS}" CACHE STRING 
   	  "Base Fortran FLAGS for build" FORCE)
     set(CMAKE_Fortran_FLAGS_RELEASE ${OPS_FORTFLAGS_RELEASE} CACHE STRING
   	  "Additional Fortran FLAGS for Release (optimised) build" FORCE)

@@ -15,15 +15,18 @@ if (UNIX)
     endif()
 
     # Install the required Python dependencies at CMAKE_INSTALL_PREFIX/translator/ops_translator/ops_venv
-    file(GLOB OPS_VENV ${CMAKE_INSTALL_PREFIX}/translator/ops_translator/ops_venv)
-    if(NOT OPS_VENV)
+    set(OPS_VENV ${CMAKE_INSTALL_PREFIX}/translator/ops_translator/ops_venv)
+    if(NOT EXISTS ${OPS_VENV}/bin/activate)
         message(STATUS "Python Virtual Environment not found in ${OPS_VENV}, proceeding with installation")
+        file(REMOVE_RECURSE ${OPS_VENV})
 
         execute_process(COMMAND /bin/bash ${CMAKE_INSTALL_PREFIX}/translator/ops_translator/setup_venv_cmake.sh ${CMAKE_INSTALL_PREFIX}/translator/ops_translator
                         RESULT_VARIABLE req_install_result
-                        OUTPUT_VARIABLE req_install_output)
+                        OUTPUT_VARIABLE req_install_output
+                        ERROR_VARIABLE req_install_error)
         if(NOT req_install_result EQUAL 0)
-            message(FATAL_ERROR "Error: Failed to execute setup_venv_cmake.sh: ${req_install_output}")
+            file(REMOVE_RECURSE ${OPS_VENV})
+            message(FATAL_ERROR "Error: Failed to execute setup_venv_cmake.sh: ${req_install_output}\n${req_install_error}")
         endif()
     else()
         message(STATUS "Python Virtual Environment found, skipping installation")

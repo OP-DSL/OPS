@@ -43,12 +43,17 @@ add_subdirectory(ops-lbm/step5)
 #add_subdirectory(lowdim_test) # Issue with mpi-cuda with multiple definition
 #add_subdirectory(mblock) # Issue with mpi-cuda with multiple definition
 #add_subdirectory(mgrid)  # Issue with mpi-cuda with multiple definition
-add_subdirectory(multiDim)
-add_subdirectory(multiDim3D)
 add_subdirectory(poisson)
-add_subdirectory(shsgc)
+# These apps write their results with the OPS HDF5 routines
+if(HDF5_FOUND)
+  add_subdirectory(multiDim)
+  add_subdirectory(multiDim3D)
+  add_subdirectory(shsgc)
+endif()
 if(${OPS_TEST_FULL})
   add_subdirectory(CloverLeaf_3D)
-  add_subdirectory(CloverLeaf_3D_HDF5)
+  if(HDF5_FOUND)
+    add_subdirectory(CloverLeaf_3D_HDF5)
+  endif()
   add_subdirectory(mb_shsgc)
 endif()

@@ -23,6 +23,10 @@ endif()
 #  message(STATUS "Call BUILD_HIP")
 #  include(OPS_BUILD_HIP)
 #endif()
+# Tridiagonal solver wrappers
+if(LIBTRID_PATH)
+  include(OPS_BUILD_TRID)
+endif()
 # OMPOFFLOAD
 # If the FLAFS are set for the OMPOFFLOAD than we build
 if (OPS_CXXFLAGS_OMPOFFLOAD)

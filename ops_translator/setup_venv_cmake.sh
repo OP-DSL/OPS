@@ -1,13 +1,12 @@
 #!/bin/bash
+set -e
 
 #Do not run below command if virtualenv is already installed
-python3 -m pip install --user virtualenv
+#python3 -m pip install --user virtualenv
 
 OPS_INSTALL_PATH=$1
 
 echo "Installing translator to $OPS_INSTALL_PATH"
-
-mkdir -p $OPS_INSTALL_PATH/ops_venv
 
 python3 -m venv $OPS_INSTALL_PATH/ops_venv
 

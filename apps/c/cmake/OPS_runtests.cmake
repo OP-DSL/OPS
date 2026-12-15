@@ -9,7 +9,7 @@ macro(TEST CMD ARG OMPNT)
     separate_arguments(args NATIVE_COMMAND ${ARG})
     separate_arguments(cmds NATIVE_COMMAND ${CMD})
 
-    execute_process(COMMAND echo $OMP_NUM_THREADS)
+    message(STATUS "OMP_NUM_THREADS=$ENV{OMP_NUM_THREADS}")
     execute_process(COMMAND ${cmds} ${args} OUTPUT_FILE perf.out)
     execute_process(COMMAND tail -n 10 perf.out)
     execute_process(COMMAND grep "PASSED" perf.out RESULT_VARIABLE RES)
