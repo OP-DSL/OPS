@@ -347,7 +347,6 @@ void _ops_init_gpu_power_measurement(OPS_instance *instance) {
     }
 #else
     (void)instance; // Suppress unused parameter warning
-    nvml_initialized = false;
     if (instance->OPS_diags > 4) {
         instance->ostream() << "GPU power measurement not available (NVML disabled)" << std::endl;
     }
